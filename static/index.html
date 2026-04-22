@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<meta name="theme-color" content="#07070f"/>
+<title>GameVault Pro</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Teko:wght@600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#07070f;font-family:'Nunito',sans-serif;color:#e2e8f0;min-height:100vh}
+#root{max-width:540px;margin:0 auto;min-height:100vh;position:relative}
+::-webkit-scrollbar{width:3px;height:3px}::-webkit-scrollbar-thumb{background:#7c3aed44;border-radius:3px}
+input,textarea,select,button{font-family:'Nunito',sans-serif}
+input::placeholder,textarea::placeholder{color:#374151}
+input:focus,textarea:focus,select:focus{outline:none;border-color:#7c3aed88!important}
+button{transition:opacity .18s;cursor:pointer}button:hover{opacity:.88}button:active{opacity:.7}
+.hs{scrollbar-width:none;-ms-overflow-style:none}.hs::-webkit-scrollbar{display:none}
+@keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+@keyframes scaleIn{from{opacity:0;transform:scale(.93)}to{opacity:1;transform:scale(1)}}
+@keyframes slideUp{from{transform:translateY(100%);opacity:0}to{transform:translateY(0);opacity:1}}
+@keyframes glow{0%,100%{box-shadow:0 0 14px #7c3aed44}50%{box-shadow:0 0 30px #7c3aed99}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+.fu{animation:fadeUp .38s ease both}.si{animation:scaleIn .28s ease both}.su{animation:slideUp .32s cubic-bezier(.32,1,.23,1) both}
+</style>
+</head>
+<body>
+<div id="root"><div style="display:flex;align-items:center;justify-content:center;height:100vh;flex-direction:column;gap:16px">
+<div style="width:48px;height:48px;border:3px solid #1e1e38;border-top:3px solid #a855f7;border-radius:50%;animation:spin .8s linear infinite"></div>
+<div style="color:#6b7280;font-size:14px;font-weight:700">Loading GameVault Pro...</div>
+</div></div>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script type="text/babel">
+const {useState,useEffect,useRef,useCallback}=React;
+const BADGE_C={HOT:'#ef4444',FEATURED:'#8b5cf6',RARE:'#3b82f6',NEW:'#10b981',TRENDING:'#f97316',LEGENDARY:'#f59e0b',SOLD:'#6b7280'};
+const GC={freefire:'#ff6b35',bgmi:'#00bfff'};
+const GL={freefire:'Free Fire MAX',bgmi:'BGMI'};
+const api={
+  get:u=>fetch(u).then(r=>r.json()),
+  post:(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json()),
+  put:(u,b)=>fetch(u,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json()),
+  upload:(u,fd)=>fetch(u,{method:'POST',body:fd}).then(r=>r.json()),
+};
+const FS={
+  inp:{width:'100%',background:'#0c0c1e',border:'1.5px solid #1e1e38',borderRadius:10,padding:'10px 13px',color:'#e2e8f0',fontSize:13},
+  sel:{width:'100%',background:'#0c0c1e',border:'1.5px solid #1e1e38',borderRadius:10,padding:'10px 13px',color:'#e2e8f0',fontSize:13,cursor:'pointer'},
+};
+function Lbl({c}){return <div style={{fontSize:10,fontWeight:800,color:'#6b7280',letterSpacing:1.3,marginBottom:5,textTransform:'uppercase'}}>{c}</div>}
+function Field({label,value,onChange,placeholder,type='text',style={}}){return <div style={{marginBottom:12}}><Lbl c={label}/><input type={type} value={value} onChange={onChange} placeholder={placeholder} style={{...FS.inp,...style}}/></div>}
+function PBtn({children,onClick,col='purple',style={},disabled=false}){
+  const bg={purple:'linear-gradient(135deg,#7c3aed,#a855f7)',green:'linear-gradient(135deg,#059669,#10b981)',orange:'linear-gradient(135deg,#c2410c,#f97316)',ghost:'#ffffff0a',red:'#ef444420'};
+  const tc={purple:'#fff',green:'#fff',orange:'#fff',ghost:'#9ca3af',red:'#ef4444'};
+  const bc={ghost:'1px solid #ffffff10',red:'1px solid #ef444433'};
+  return <button onClick={onClick} disabled={disabled} style={{background:bg[col],border:bc[col]||'none',borderRadius:12,padding:'11px 20px',color:tc[col],fontWeight:800,fontSize:13,cursor:disabled?'not-allowed':'pointer',opacity:disabled?.5:1,...style}}>{children}</button>
+}
+function Spin(){return <span style={{display:'inline-block',width:16,height:16,border:'2px solid #ffffff20',borderTop:'2px solid #fff',borderRadius:'50%',animation:'spin .7s linear infinite',verticalAlign:'middle',marginRight:6}}/>}
+function GameChip({game}){return <span style={{background:GC[game]+'22',color:GC[game],border:`1px solid ${GC[game]}40`,fontSize:9,fontWeight:800,letterSpacing:.8,padding:'2px 7px',borderRadius:5,textTransform:'uppercase'}}>{GL[game]}</span>}
+function BadgeChip({badge}){if(!badge)return null;return <span style={{background:BADGE_C[badge]||'#374151',color:'#fff',fontSize:9,fontWeight:900,letterSpacing:.8,padding:'2px 7px',borderRadius:5,textTransform:'uppercase'}}>{badge}</span>}
+function Stars({rating}){const r=Math.min(5,Math.round(Number(rating)||0));return <span style={{color:'#fbbf24',fontSize:11}}>{'★'.repeat(r)}{'☆'.repeat(5-r)}<span style={{color:'#4b5563',marginLeft:3,fontSize:10}}>{rating}</span></span>}
+
+// ─── PRODUCT CARD ─────────────────────────────────────────────────────────────
+function PCard({p,onClick,delay=0}){
+  const [hov,setHov]=useState(false);
+  const disc=p.originalPrice>p.price?Math.round((1-p.price/p.originalPrice)*100):0;
+  const img=p.images?.[0]||null;
+  return(
+    <div className="fu" style={{animationDelay:`${delay}ms`,cursor:'pointer',borderRadius:16,overflow:'hidden',background:hov?'#13132a':'#0f0f24',border:`1.5px solid ${hov?GC[p.game]+'66':'#ffffff0d'}`,transform:hov?'translateY(-3px)':'none',transition:'all .22s ease',boxShadow:hov?`0 8px 28px ${GC[p.game]}22`:'none'}}
+      onMouseEnter={()=>setHov(true)} onMouseLeave={()=>setHov(false)} onClick={()=>onClick(p)}>
+      <div style={{height:150,overflow:'hidden',background:'#0a0a18',position:'relative'}}>
+        {img?<img src={img} alt="" style={{width:'100%',height:'100%',objectFit:'cover',transform:hov?'scale(1.06)':'scale(1)',transition:'transform .35s'}} onError={e=>e.target.style.display='none'}/>
+          :<div style={{width:'100%',height:'100%',display:'flex',alignItems:'center',justifyContent:'center',fontSize:40,opacity:.2}}>🎮</div>}
+        <div style={{position:'absolute',inset:0,background:'linear-gradient(to top,#0f0f24ee,transparent 55%)'}}/>
+        <div style={{position:'absolute',top:7,left:7}}><GameChip game={p.game}/></div>
+        <div style={{position:'absolute',top:7,right:7,display:'flex',flexDirection:'column',gap:3,alignItems:'flex-end'}}>
+          {p.badge&&<BadgeChip badge={p.badge}/>}
+          {disc>0&&<span style={{background:'#059669',color:'#fff',fontSize:9,fontWeight:900,padding:'2px 6px',borderRadius:4}}>-{disc}%</span>}
+        </div>
+        {p.featured&&<div style={{position:'absolute',bottom:7,left:7,background:'#fbbf2422',border:'1px solid #fbbf2444',borderRadius:4,padding:'2px 6px',fontSize:8,color:'#fbbf24',fontWeight:800}}>⭐ FEATURED</div>}
+        {p.images?.length>1&&<div style={{position:'absolute',bottom:7,right:7,background:'#00000088',borderRadius:4,padding:'2px 5px',fontSize:9,color:'#fff'}}>📷{p.images.length}</div>}
+      </div>
+      <div style={{padding:'10px 12px 12px'}}>
+        <div style={{fontSize:12,fontWeight:800,color:'#e2e8f0',lineHeight:1.35,marginBottom:6}}>{p.title}</div>
+        {p.tags&&<div style={{display:'flex',flexWrap:'wrap',gap:3,marginBottom:8}}>
+          {p.tags.split(',').filter(Boolean).slice(0,3).map(t=><span key={t} style={{background:GC[p.game]+'18',color:GC[p.game],fontSize:9,fontWeight:700,padding:'2px 6px',borderRadius:4}}>{t.trim()}</span>)}
+        </div>}
+        <div style={{display:'flex',alignItems:'flex-end',justifyContent:'space-between'}}>
+          <div>
+            <div style={{fontSize:18,fontWeight:900,color:'#fff',fontFamily:"'Teko',sans-serif",lineHeight:1}}>₹{Number(p.price).toLocaleString()}</div>
+            {disc>0&&<div style={{fontSize:9,color:'#4b5563',textDecoration:'line-through'}}>₹{Number(p.originalPrice).toLocaleString()}</div>}
+          </div>
+          <span style={{fontSize:10,color:'#374151'}}>👁{p.views||0}</span>
+        </div>
+        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginTop:8,paddingTop:8,borderTop:'1px solid #ffffff08'}}>
+          <div style={{display:'flex',alignItems:'center',gap:5}}>
+            <div style={{width:20,height:20,borderRadius:'50%',background:`linear-gradient(135deg,${GC[p.game]},#7c3aed)`,display:'flex',alignItems:'center',justifyContent:'center',fontSize:9,fontWeight:900,color:'#fff'}}>{(p.seller||'?')[0].toUpperCase()}</div>
+            <span style={{fontSize:10,color:'#6b7280',fontWeight:600}}>{p.seller||'Unknown'}</span>
+          </div>
+          <Stars rating={p.sellerRating}/>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── BUY FLOW MODAL ───────────────────────────────────────────────────────────
+function BuyModal({p,settings,onClose,onOrderDone}){
+  const [step,setStep]=useState(1); // 1=form 2=payment 3=utr 4=done
+  const [form,setForm]=useState({name:'',mobile:'',email:'',method:'upi'});
+  const [order,setOrder]=useState(null);
+  const [utr,setUtr]=useState('');
+  const [loading,setLoading]=useState(false);
+  const [copied,setCopied]=useState(false);
+  const up=(k,v)=>setForm(f=>({...f,[k]:v}));
+
+  const createOrder=async()=>{
+    if(!form.name.trim()||!form.mobile.trim()){alert('Name and mobile required');return;}
+    if(form.mobile.length<10){alert('Enter valid 10-digit mobile');return;}
+    setLoading(true);
+    const r=await api.post('/api/orders',{
+      productId:p.id,productTitle:p.title,productPrice:p.price,
+      buyerName:form.name,buyerMobile:form.mobile,buyerEmail:form.email,
+      paymentMethod:form.method
+    });
+    setLoading(false);
+    if(r.success){setOrder(r.order);setStep(2);}
+    else alert('Error: '+r.error);
+  };
+
+  const submitUtr=async()=>{
+    if(!utr.trim()||utr.length<12){alert('Enter valid UTR/Transaction number');return;}
+    setLoading(true);
+    const r=await api.put(`/api/orders/${order.orderNumber}/utr`,{utrNumber:utr});
+    setLoading(false);
+    if(r.success){setOrder(r.order);setStep(4);onOrderDone&&onOrderDone();}
+    else alert('Error: '+r.error);
+  };
+
+  const copyUPI=()=>{
+    const upiId=settings?.upi_id||settings?.upiId||'';
+    if(!upiId){alert('UPI ID not set by admin');return;}
+    navigator.clipboard.writeText(upiId).then(()=>{setCopied(true);setTimeout(()=>setCopied(false),2000);});
+  };
+
+  useEffect(()=>{document.body.style.overflow='hidden';return()=>{document.body.style.overflow=''}},[]);
+
+  return(
+    <div onClick={onClose} style={{position:'fixed',inset:0,background:'#000000cc',backdropFilter:'blur(10px)',zIndex:600,display:'flex',alignItems:'flex-end',justifyContent:'center'}}>
+      <div onClick={e=>e.stopPropagation()} className="su" style={{background:'#0d0d20',borderRadius:'20px 20px 0 0',border:'1px solid #ffffff12',width:'100%',maxWidth:540,maxHeight:'94vh',overflowY:'auto'}}>
+        <div style={{width:36,height:4,background:'#ffffff18',borderRadius:2,margin:'12px auto 0'}}/>
+
+        {/* Product mini card */}
+        <div style={{margin:'14px 18px 0',background:'#0c0c1e',border:'1px solid #1e1e38',borderRadius:14,padding:'12px 14px',display:'flex',gap:12,alignItems:'center'}}>
+          {p.images?.[0]&&<img src={p.images[0]} alt="" style={{width:52,height:52,borderRadius:8,objectFit:'cover',flexShrink:0}}/>}
+          <div style={{flex:1}}>
+            <div style={{fontSize:13,fontWeight:800,color:'#e2e8f0',lineHeight:1.3}}>{p.title}</div>
+            <GameChip game={p.game}/>
+          </div>
+          <div style={{textAlign:'right'}}>
+            <div style={{fontSize:20,fontWeight:900,color:'#fff',fontFamily:"'Teko',sans-serif",lineHeight:1}}>₹{Number(p.price).toLocaleString()}</div>
+          </div>
+        </div>
+
+        {/* Progress */}
+        <div style={{display:'flex',gap:4,margin:'14px 18px 0'}}>
+          {['Details','Payment','UTR','Done'].map((s,i)=>(
+            <div key={s} style={{flex:1,textAlign:'center'}}>
+              <div style={{height:3,borderRadius:2,background:step>i?'linear-gradient(90deg,#7c3aed,#a855f7)':step===i+1?'#a855f7':'#1e1e38',marginBottom:4}}/>
+              <div style={{fontSize:9,color:step===i+1?'#a855f7':'#374151',fontWeight:800}}>{s}</div>
+            </div>
+          ))}
+        </div>
+
+        <div style={{padding:'16px 18px 32px'}}>
+          {/* STEP 1 — Buyer details */}
+          {step===1&&<div className="fu">
+            <div style={{fontSize:16,fontWeight:900,color:'#fff',marginBottom:16}}>📋 Your Details</div>
+            <Field label="Full Name *" value={form.name} onChange={e=>up('name',e.target.value)} placeholder="Your name"/>
+            <Field label="Mobile Number *" value={form.mobile} onChange={e=>up('mobile',e.target.value)} placeholder="10-digit mobile" type="tel"/>
+            <Field label="Email (Optional)" value={form.email} onChange={e=>up('email',e.target.value)} placeholder="your@email.com" type="email"/>
+            <div style={{marginBottom:12}}><Lbl c="Payment Method"/>
+              <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8}}>
+                {[['upi','📱 UPI / PhonePe'],['crypto','₿ USDT (TRC20)']].map(([val,lbl])=>(
+                  <div key={val} onClick={()=>up('method',val)} style={{background:form.method===val?'#7c3aed22':'#0c0c1e',border:`2px solid ${form.method===val?'#7c3aed':'#1e1e38'}`,borderRadius:12,padding:'12px 10px',cursor:'pointer',textAlign:'center',color:form.method===val?'#a855f7':'#6b7280',fontWeight:800,fontSize:12}}>
+                    {lbl}
+                  </div>
+                ))}
+              </div>
+            </div>
+            <PBtn onClick={createOrder} disabled={loading} style={{width:'100%',padding:'13px 0'}}>{loading?<><Spin/>Processing...</>:'Continue →'}</PBtn>
+          </div>}
+
+          {/* STEP 2 — Payment */}
+          {step===2&&order&&<div className="fu">
+            <div style={{fontSize:16,fontWeight:900,color:'#fff',marginBottom:4}}>💳 Make Payment</div>
+            <div style={{fontSize:12,color:'#6b7280',marginBottom:16}}>Order: <span style={{color:'#a855f7',fontWeight:800}}>{order.orderNumber}</span></div>
+
+            <div style={{background:'linear-gradient(135deg,#1e1b4b,#1e3a5f)',border:'1px solid #7c3aed33',borderRadius:16,padding:'20px 18px',marginBottom:16,textAlign:'center'}}>
+              <div style={{fontSize:11,color:'#c4b5fd',fontWeight:800,letterSpacing:1,marginBottom:8}}>AMOUNT TO PAY</div>
+              <div style={{fontSize:36,fontWeight:900,color:'#fff',fontFamily:"'Teko',sans-serif",letterSpacing:1}}>₹{Number(p.price).toLocaleString()}</div>
+            </div>
+
+            {form.method==='upi'&&<>
+              <div style={{background:'#0c0c1e',border:'1px solid #1e1e38',borderRadius:14,padding:'16px 16px',marginBottom:12}}>
+                <div style={{fontSize:11,color:'#6b7280',fontWeight:800,letterSpacing:1,marginBottom:10}}>PAY VIA UPI</div>
+                <div style={{display:'flex',gap:8,marginBottom:10}}>
+                  {['PhonePe','GPay','Paytm','BHIM'].map(app=>(
+                    <div key={app} style={{flex:1,background:'#ffffff08',border:'1px solid #ffffff0f',borderRadius:10,padding:'8px 4px',textAlign:'center',fontSize:10,fontWeight:700,color:'#9ca3af'}}>{app}</div>
+                  ))}
+                </div>
+                <Lbl c="UPI ID"/>
+                <div style={{display:'flex',gap:8,alignItems:'center'}}>
+                  <div style={{flex:1,background:'#07070f',border:'1px solid #7c3aed44',borderRadius:10,padding:'10px 13px',fontSize:14,fontWeight:800,color:'#a855f7',letterSpacing:.5}}>
+                    {settings?.upi_id||settings?.upiId||'Not set by admin'}
+                  </div>
+                  <button onClick={copyUPI} style={{background:copied?'linear-gradient(135deg,#059669,#10b981)':'linear-gradient(135deg,#7c3aed,#a855f7)',border:'none',borderRadius:10,padding:'10px 16px',color:'#fff',fontWeight:800,fontSize:12,flexShrink:0}}>
+                    {copied?'✅ Copied':'📋 Copy'}
+                  </button>
+                </div>
+                {settings?.upi_name&&<div style={{fontSize:11,color:'#6b7280',marginTop:6}}>Name: <span style={{color:'#9ca3af',fontWeight:700}}>{settings.upi_name}</span></div>}
+              </div>
+            </>}
+
+            {form.method==='crypto'&&<div style={{background:'#0c0c1e',border:'1px solid #1e1e38',borderRadius:14,padding:'16px 16px',marginBottom:12}}>
+              <div style={{fontSize:11,color:'#6b7280',fontWeight:800,letterSpacing:1,marginBottom:10}}>PAY VIA USDT (TRC20)</div>
+              <Lbl c="Wallet Address"/>
+              <div style={{display:'flex',gap:8,alignItems:'center'}}>
+                <div style={{flex:1,background:'#07070f',border:'1px solid #f97316',borderRadius:10,padding:'10px 13px',fontSize:11,fontWeight:700,color:'#f97316',wordBreak:'break-all'}}>
+                  {settings?.usdt_wallet||settings?.usdtWallet||'Not set by admin'}
+                </div>
+                <button onClick={()=>{const w=settings?.usdt_wallet||settings?.usdtWallet||'';if(w){navigator.clipboard.writeText(w);setCopied(true);setTimeout(()=>setCopied(false),2000);}}} style={{background:'linear-gradient(135deg,#c2410c,#f97316)',border:'none',borderRadius:10,padding:'10px 14px',color:'#fff',fontWeight:800,fontSize:12,flexShrink:0}}>
+                  {copied?'✅':'📋 Copy'}
+                </button>
+              </div>
+              <div style={{fontSize:10,color:'#f97316',marginTop:8,fontWeight:700}}>⚠️ Send only USDT on TRC20 network</div>
+            </div>}
+
+            <div style={{background:'#7c3aed12',border:'1px solid #7c3aed28',borderRadius:12,padding:'10px 14px',marginBottom:16,fontSize:11,color:'#c4b5fd',lineHeight:1.6}}>
+              🔒 <strong>Escrow Protected:</strong> Payment verified by admin before account delivery.
+            </div>
+            <PBtn onClick={()=>setStep(3)} style={{width:'100%',padding:'13px 0'}}>I've Paid — Enter UTR →</PBtn>
+          </div>}
+
+          {/* STEP 3 — UTR */}
+          {step===3&&<div className="fu">
+            <div style={{fontSize:16,fontWeight:900,color:'#fff',marginBottom:4}}>🔢 Payment Proof</div>
+            <div style={{fontSize:12,color:'#6b7280',marginBottom:16}}>Enter your UTR / Transaction ID</div>
+            <div style={{background:'#0c0c1e',border:'1px solid #1e1e38',borderRadius:14,padding:'16px',marginBottom:16}}>
+              <Lbl c={form.method==='upi'?'UTR Number (12-digit)':'Transaction Hash / TxID'}/>
+              <input value={utr} onChange={e=>setUtr(e.target.value)} placeholder={form.method==='upi'?'e.g. 424612345678':'e.g. abc123def456...'}
+                style={{...FS.inp,fontSize:14,letterSpacing:.5}}/>
+              <div style={{fontSize:10,color:'#374151',marginTop:6}}>
+                {form.method==='upi'?'📱 Find UTR in your UPI app → Transaction history → 12-digit reference number':'🔗 Paste the transaction hash from your crypto wallet'}
+              </div>
+            </div>
+            <div style={{background:'#059669',borderRadius:10,padding:'10px 14px',marginBottom:16,fontSize:12,color:'#fff',fontWeight:700}}>
+              ✅ After submitting, admin will verify and deliver your account within 30 minutes.
+            </div>
+            <div style={{display:'flex',gap:10}}>
+              <PBtn col="ghost" style={{flex:1}} onClick={()=>setStep(2)}>← Back</PBtn>
+              <PBtn col="green" style={{flex:2,padding:'13px 0'}} onClick={submitUtr} disabled={loading}>{loading?<><Spin/>Submitting...</>:'✅ Submit UTR'}</PBtn>
+            </div>
+          </div>}
+
+          {/* STEP 4 — Done */}
+          {step===4&&order&&<div className="fu" style={{textAlign:'center',paddingTop:10}}>
+            <div style={{fontSize:60,marginBottom:12}}>🎉</div>
+            <div style={{fontSize:20,fontWeight:900,color:'#fff',marginBottom:6}}>Order Placed!</div>
+            <div style={{fontSize:13,color:'#9ca3af',marginBottom:20,lineHeight:1.7}}>
+              Your payment proof has been submitted.<br/>Admin will verify and deliver within 30 minutes.
+            </div>
+            <div style={{background:'#0c0c1e',border:'1px solid #7c3aed33',borderRadius:14,padding:'16px',marginBottom:20,textAlign:'left'}}>
+              <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10}}>
+                {[['Order #',order.orderNumber],['Product',order.productTitle||p.title],['Amount','₹'+Number(p.price).toLocaleString()],['UTR',order.utrNumber],['Status','Verifying ⏳'],['Mobile',order.buyerMobile]].map(([k,v])=>(
+                  <div key={k} style={{background:'#ffffff07',borderRadius:8,padding:'8px 10px'}}>
+                    <div style={{fontSize:9,color:'#4b5563',fontWeight:800,letterSpacing:.8,marginBottom:2}}>{k}</div>
+                    <div style={{fontSize:11,fontWeight:700,color:'#e2e8f0',wordBreak:'break-all'}}>{v}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div style={{display:'flex',gap:10}}>
+              <PBtn col="ghost" style={{flex:1}} onClick={onClose}>Close</PBtn>
+              {settings?.telegram_support&&<a href={settings.telegram_support} target="_blank" rel="noreferrer" style={{flex:1}}><PBtn style={{width:'100%'}}>💬 Contact Support</PBtn></a>}
+            </div>
+          </div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── DETAIL BOTTOM SHEET ──────────────────────────────────────────────────────
+function DetailSheet({p,settings,onClose}){
+  const [imgIdx,setImgIdx]=useState(0);
+  const [showBuy,setShowBuy]=useState(false);
+  useEffect(()=>{document.body.style.overflow='hidden';return()=>{document.body.style.overflow=''}},[]);
+  const disc=p.originalPrice>p.price?Math.round((1-p.price/p.originalPrice)*100):0;
+  const imgs=p.images?.length?p.images:[];
+  return(
+    <>
+    <div onClick={onClose} style={{position:'fixed',inset:0,background:'#000000bb',backdropFilter:'blur(10px)',zIndex:500,display:'flex',alignItems:'flex-end',justifyContent:'center'}}>
+      <div onClick={e=>e.stopPropagation()} className="su" style={{background:'#0d0d20',borderRadius:'20px 20px 0 0',border:'1px solid #ffffff12',width:'100%',maxWidth:540,maxHeight:'94vh',overflowY:'auto'}}>
+        <div style={{width:36,height:4,background:'#ffffff18',borderRadius:2,margin:'12px auto 0'}}/>
+        {imgs.length>0&&(
+          <div style={{margin:'12px 16px 0',borderRadius:14,overflow:'hidden',position:'relative',height:220}}>
+            <img src={imgs[imgIdx]} alt="" style={{width:'100%',height:'100%',objectFit:'cover'}} onError={e=>e.target.style.opacity='.2'}/>
+            {imgs.length>1&&<>
+              <button onClick={()=>setImgIdx(i=>(i-1+imgs.length)%imgs.length)} style={{position:'absolute',left:8,top:'50%',transform:'translateY(-50%)',background:'#000000aa',border:'none',borderRadius:'50%',width:30,height:30,color:'#fff',fontSize:16}}>‹</button>
+              <button onClick={()=>setImgIdx(i=>(i+1)%imgs.length)} style={{position:'absolute',right:8,top:'50%',transform:'translateY(-50%)',background:'#000000aa',border:'none',borderRadius:'50%',width:30,height:30,color:'#fff',fontSize:16}}>›</button>
+              <div style={{position:'absolute',bottom:8,left:'50%',transform:'translateX(-50%)',display:'flex',gap:5}}>
+                {imgs.map((_,i)=><div key={i} onClick={()=>setImgIdx(i)} style={{width:i===imgIdx?16:6,height:6,borderRadius:3,background:i===imgIdx?'#a855f7':'#ffffff44',cursor:'pointer',transition:'width .2s'}}/>)}
+              </div>
+            </>}
+          </div>
+        )}
+        {imgs.length>1&&<div className="hs" style={{display:'flex',gap:7,overflowX:'auto',padding:'10px 16px 0'}}>
+          {imgs.map((url,i)=><div key={i} onClick={()=>setImgIdx(i)} style={{width:52,height:40,borderRadius:7,overflow:'hidden',flexShrink:0,border:`2px solid ${i===imgIdx?'#a855f7':'transparent'}`,cursor:'pointer'}}><img src={url} alt="" style={{width:'100%',height:'100%',objectFit:'cover'}}/></div>)}
+        </div>}
+        <div style={{padding:'14px 18px 32px'}}>
+          <div style={{display:'flex',gap:6,flexWrap:'wrap',marginBottom:10}}>
+            <GameChip game={p.game}/>
+            <span style={{background:'#ffffff0d',color:'#9ca3af',fontSize:9,fontWeight:800,padding:'2px 7px',borderRadius:4,letterSpacing:.8,textTransform:'uppercase'}}>{p.type==='id'?'Account ID':'Config/File'}</span>
+            {p.badge&&<BadgeChip badge={p.badge}/>}
+            {p.featured&&<span style={{background:'#fbbf2418',color:'#fbbf24',fontSize:9,fontWeight:800,padding:'2px 7px',borderRadius:4}}>⭐ Featured</span>}
+          </div>
+          <h2 style={{fontSize:20,fontWeight:900,color:'#fff',marginBottom:10,lineHeight:1.25}}>{p.title}</h2>
+          {p.type==='id'&&(p.level||p.rank||p.skins)&&<div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:7,marginBottom:14}}>
+            {[['Level',p.level||'—'],['Rank',p.rank||'—'],['Skins',p.skins?p.skins+'+':'—'],['Elite',p.elitePass?'✅':'❌']].map(([k,v])=>(
+              <div key={k} style={{background:'#ffffff07',borderRadius:10,padding:'8px 4px',textAlign:'center',border:'1px solid #ffffff0a'}}>
+                <div style={{fontSize:9,color:'#4b5563',marginBottom:2,fontWeight:700}}>{k}</div>
+                <div style={{fontSize:12,fontWeight:800,color:'#e2e8f0'}}>{v}</div>
+              </div>
+            ))}
+          </div>}
+          {p.uid&&<div style={{fontSize:11,color:'#4b5563',marginBottom:10}}>UID: <span style={{color:'#6b7280'}}>{p.uid}</span>{p.server&&<span style={{marginLeft:8}}>Server: <span style={{color:'#6b7280'}}>{p.server}</span></span>}</div>}
+          {p.description&&<p style={{fontSize:13,color:'#94a3b8',lineHeight:1.75,marginBottom:12}}>{p.description}</p>}
+          {p.tags&&<div style={{display:'flex',flexWrap:'wrap',gap:5,marginBottom:14}}>
+            {p.tags.split(',').filter(Boolean).map(t=><span key={t} style={{background:GC[p.game]+'18',color:GC[p.game],fontSize:10,fontWeight:700,padding:'3px 9px',borderRadius:6}}>{t.trim()}</span>)}
+          </div>}
+          {(p.videoUrl||p.telegramVideo)&&<div style={{background:'#ffffff07',border:'1px solid #ffffff0a',borderRadius:12,padding:'12px 14px',marginBottom:14}}>
+            <div style={{fontSize:9,color:'#4b5563',fontWeight:800,letterSpacing:1,marginBottom:8}}>🎥 VIDEO PROOF</div>
+            {p.videoUrl&&<video src={p.videoUrl} controls style={{width:'100%',borderRadius:8,marginBottom:p.telegramVideo?8:0}}/>}
+            {p.telegramVideo&&<a href={p.telegramVideo} target="_blank" rel="noreferrer" style={{display:'block',color:'#3b82f6',fontSize:13,fontWeight:700}}>📱 Watch on Telegram →</a>}
+          </div>}
+          <div style={{display:'flex',alignItems:'center',gap:12,marginBottom:16,background:'#ffffff06',borderRadius:12,padding:'11px 13px',border:'1px solid #ffffff0a'}}>
+            <div style={{width:40,height:40,borderRadius:'50%',background:`linear-gradient(135deg,${GC[p.game]},#7c3aed)`,display:'flex',alignItems:'center',justifyContent:'center',fontSize:16,fontWeight:900,color:'#fff'}}>{(p.seller||'?')[0].toUpperCase()}</div>
+            <div><div style={{fontWeight:800,color:'#e2e8f0',fontSize:14}}>{p.seller||'Unknown'}</div><Stars rating={p.sellerRating}/></div>
+            <div style={{marginLeft:'auto'}}><span style={{background:'#05966918',color:'#10b981',border:'1px solid #05966935',fontSize:9,fontWeight:800,padding:'3px 8px',borderRadius:5}}>✓ Verified</span></div>
+          </div>
+          <div style={{display:'flex',alignItems:'center',gap:12}}>
+            <div>
+              <div style={{fontSize:28,fontWeight:900,color:'#fff',fontFamily:"'Teko',sans-serif",lineHeight:1}}>₹{Number(p.price).toLocaleString()}</div>
+              {disc>0&&<div style={{fontSize:11,color:'#4b5563'}}><span style={{textDecoration:'line-through'}}>₹{Number(p.originalPrice).toLocaleString()}</span><span style={{color:'#10b981',marginLeft:5}}>-{disc}%</span></div>}
+            </div>
+            <button onClick={()=>setShowBuy(true)} style={{flex:1,background:`linear-gradient(135deg,${GC[p.game]},#7c3aed)`,border:'none',borderRadius:12,padding:'14px 0',color:'#fff',fontSize:15,fontWeight:900,cursor:'pointer',boxShadow:`0 4px 18px ${GC[p.game]}44`}}>⚡ BUY NOW</button>
+            {settings?.telegram_support&&<a href={settings.telegram_support} target="_blank" rel="noreferrer"><button style={{background:'#ffffff0d',border:'1px solid #ffffff10',borderRadius:12,padding:'14px 15px',color:'#9ca3af',fontSize:15}}>💬</button></a>}
+          </div>
+          <div style={{display:'flex',gap:7,flexWrap:'wrap',marginTop:12}}>
+            {['🔒 Escrow Protected','✅ Admin Verified','⚡ 30min Delivery'].map(t=><span key={t} style={{fontSize:10,color:'#374151',background:'#ffffff05',borderRadius:5,padding:'3px 9px'}}>{t}</span>)}
+          </div>
+        </div>
+      </div>
+    </div>
+    {showBuy&&<BuyModal p={p} settings={settings} onClose={()=>setShowBuy(false)} onOrderDone={()=>{}}/>}
+    </>
+  );
+}
+
+// ─── ORDER TRACKING PAGE ──────────────────────────────────────────────────────
+function OrdersPage(){
+  const [mobile,setMobile]=useState('');
+  const [orders,setOrders]=useState([]);
+  const [loading,setLoading]=useState(false);
+  const [searched,setSearched]=useState(false);
+
+  const search=async()=>{
+    if(mobile.length<10){alert('Enter 10-digit mobile');return;}
+    setLoading(true);
+    const r=await api.get(`/api/orders/mobile/${mobile}`);
+    setLoading(false); setSearched(true);
+    if(r.success)setOrders(r.orders);
+  };
+
+  const STATUS_COLOR={pending:'#fbbf24',payment_received:'#3b82f6',verified:'#a855f7',delivered:'#10b981',cancelled:'#ef4444'};
+  const STATUS_LABEL={pending:'Pending Payment',payment_received:'Payment Received',verified:'Payment Verified',delivered:'✅ Delivered',cancelled:'Cancelled'};
+
+  return(
+    <div style={{padding:'18px 18px 20px'}}>
+      <div style={{fontSize:20,fontWeight:900,color:'#fff',fontFamily:"'Teko',sans-serif",letterSpacing:1.5,marginBottom:4}}>📋 My Orders</div>
+      <div style={{fontSize:12,color:'#6b7280',marginBottom:20}}>Track your purchase history</div>
+      <div style={{background:'#0c0c1e',border:'1px solid #1e1e38',borderRadius:14,padding:'16px',marginBottom:20}}>
+        <Lbl c="Enter your mobile number"/>
+        <div style={{display:'flex',gap:8}}>
+          <input value={mobile} onChange={e=>setMobile(e.target.value)} placeholder="10-digit mobile" type="tel" style={{...FS.inp,flex:1}}/>
+          <PBtn onClick={search} disabled={loading} style={{flexShrink:0}}>{loading?<Spin/>:'Search'}</PBtn>
+        </div>
+      </div>
+      {searched&&orders.length===0&&<div style={{textAlign:'center',padding:'40px 20px'}}><div style={{fontSize:44}}>📭</div><div style={{fontSize:14,fontWeight:800,color:'#4b5563',marginTop:10}}>No orders found</div></div>}
+      {orders.map(o=>(
+        <div key={o.id} style={{background:'#0c0c1e',border:'1px solid #1e1e38',borderRadius:14,padding:'14px 16px',marginBottom:12}}>
+          <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:10}}>
+            <div style={{fontSize:12,fontWeight:800,color:'#a855f7'}}>{o.orderNumber}</div>
+            <span style={{background:STATUS_COLOR[o.orderStatus]+'22',color:STATUS_COLOR[o.orderStatus],border:`1px solid ${STATUS_COLOR[o.orderStatus]}44`,fontSize:10,fontWeight:800,padding:'2px 8px',borderRadius:6}}>{STATUS_LABEL[o.orderStatus]||o.orderStatus}</span>
+          </div>
+          <div style={{fontSize:13,fontWeight:700,color:'#e2e8f0',marginBottom:8}}>{o.productTitle}</div>
+          <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8}}>
+            {[['Amount','₹'+Number(o.productPrice).toLocaleString()],['Method',o.paymentMethod?.toUpperCase()],['UTR',o.utrNumber||'Not submitted'],['Date',o.createdAt?.split('T')[0]||o.createdAt||'']].map(([k,v])=>(
+              <div key={k} style={{background:'#ffffff06',borderRadius:8,padding:'7px 10px'}}>
+                <div style={{fontSize:9,color:'#4b5563',fontWeight:800,marginBottom:2}}>{k}</div>
+                <div style={{fontSize:11,fontWeight:700,color:'#e2e8f0'}}>{v}</div>
+              </div>
+            ))}
+          </div>
+          {o.adminNote&&<div style={{marginTop:10,background:'#7c3aed12',border:'1px solid #7c3aed28',borderRadius:8,padding:'8px 10px',fontSize:11,color:'#c4b5fd'}}><strong>Admin:</strong> {o.adminNote}</div>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ─── PAGES & LAYOUT ───────────────────────────────────────────────────────────
+function Sec({title,accent,onMore,children,padded=false}){
+  return(
+    <div style={{marginTop:22}}>
+      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'0 18px',marginBottom:12}}>
+        <div style={{fontSize:15,fontWeight:900,color:'#fff',paddingLeft:10,borderLeft:`3px solid ${accent}`}}>{title}</div>
+        {onMore&&<button onClick={onMore} style={{background:'none',border:'none',color:accent,fontSize:12,fontWeight:800}}>See all →</button>}
+      </div>
+      {padded?<div style={{padding:'0 18px'}}>{children}</div>:children}
+    </div>
+  );
+}
+
+function HomePage({products,settings,onProduct,onPage}){
+  const active=products.filter(p=>p.status==='active');
+  const featured=active.filter(p=>p.featured);
+  const trending=[...active].sort((a,b)=>(b.views||0)-(a.views||0)).slice(0,6);
+  const ffIds=active.filter(p=>p.game==='freefire'&&p.type==='id').slice(0,6);
+  const bgIds=active.filter(p=>p.game==='bgmi'&&p.type==='id').slice(0,6);
+  const ffFiles=active.filter(p=>p.game==='freefire'&&p.type==='file').slice(0,4);
+  const bgFiles=active.filter(p=>p.game==='bgmi'&&p.type==='file').slice(0,4);
+  return(
+    <div style={{paddingBottom:4}}>
+      <div style={{padding:'18px 18px 0',display:'flex',alignItems:'center',justifyContent:'space-between'}}>
+        <div>
+          <div style={{fontSize:12,color:'#6b7280',fontWeight:600}}>Welcome back 👋</div>
+          <div style={{fontSize:22,fontWeight:900,color:'#fff',fontFamily:"'Teko',sans-serif",letterSpacing:1.5}}>{settings?.site_name||settings?.siteName||'GameVault Pro'}</div>
+        </div>
+        <div style={{width:44,height:44,borderRadius:'50%',background:'linear-gradient(135deg,#7c3aed,#a855f7)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:18,fontWeight:900,color:'#fff'}}>G</div>
+      </div>
+      <div style={{margin:'16px 18px 0',borderRadius:22,background:'linear-gradient(135deg,#2d1b69 0%,#4c1d95 45%,#1e3a5f 100%)',padding:'22px 20px 20px',position:'relative',overflow:'hidden',border:'1px solid #7c3aed33'}}>
+        <div style={{position:'absolute',top:-40,right:-30,width:180,height:180,borderRadius:'50%',background:'#ffffff07',pointerEvents:'none'}}/>
+        <div style={{position:'relative'}}>
+          <div style={{fontSize:10,fontWeight:800,color:'#c4b5fd',letterSpacing:2,marginBottom:6}}>INDIA'S #1 MARKETPLACE</div>
+          <div style={{fontSize:26,fontWeight:900,color:'#fff',fontFamily:"'Teko',sans-serif",letterSpacing:1.5,lineHeight:1.1,marginBottom:16}}>BUY & SELL<br/><span style={{color:'#fb923c'}}>FREE FIRE</span> · <span style={{color:'#38bdf8'}}>BGMI</span></div>
+          <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+            <button onClick={()=>onPage('ff')} style={{background:'linear-gradient(135deg,#ea580c,#f97316)',border:'none',borderRadius:10,padding:'8px 18px',color:'#fff',fontSize:12,fontWeight:900}}>🔥 FF MAX</button>
+            <button onClick={()=>onPage('bgmi')} style={{background:'linear-gradient(135deg,#0284c7,#0ea5e9)',border:'none',borderRadius:10,padding:'8px 18px',color:'#fff',fontSize:12,fontWeight:900}}>🎯 BGMI</button>
+          </div>
+          <div style={{display:'flex',gap:10,marginTop:16}}>
+            {[['12K+','Sold'],['8.9K','Buyers'],['4.9★','Rating'],['30min','Delivery']].map(([v,l])=>(
+              <div key={l} style={{background:'#ffffff12',borderRadius:10,padding:'6px 10px',textAlign:'center',flex:1}}>
+                <div style={{fontSize:14,fontWeight:900,color:'#fff',fontFamily:"'Teko',sans-serif"}}>{v}</div>
+                <div style={{fontSize:8,color:'#c4b5fd',fontWeight:700}}>{l}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:10,margin:'18px 18px 0'}}>
+        {[['🔥','FF IDs','ff','#ff6b35'],['📁','FF Files','fffiles','#f97316'],['🎯','BGMI IDs','bgmi','#00bfff'],['📂','BGMI Files','bgmifiles','#38bdf8']].map(([ic,lb,pg,col])=>(
+          <div key={pg} onClick={()=>onPage(pg)} style={{background:`linear-gradient(135deg,${col}20,${col}0c)`,border:`1px solid ${col}30`,borderRadius:14,padding:'13px 6px',textAlign:'center',cursor:'pointer'}}>
+            <div style={{fontSize:20,marginBottom:4}}>{ic}</div>
+            <div style={{fontSize:11,fontWeight:800,color:col}}>{lb}</div>
+          </div>
+        ))}
+      </div>
+      {featured.length>0&&<Sec title="⭐ Featured" accent="#a855f7" onMore={()=>onPage('browse')}><div className="hs" style={{display:'flex',gap:12,overflowX:'auto',padding:'4px 18px 6px'}}>{featured.map((p,i)=><div key={p.id} style={{width:192,flexShrink:0}}><PCard p={p} onClick={onProduct} delay={i*50}/></div>)}</div></Sec>}
+      {ffIds.length>0&&<Sec title="🔥 Free Fire MAX IDs" accent="#ff6b35" onMore={()=>onPage('ff')}><div className="hs" style={{display:'flex',gap:12,overflowX:'auto',padding:'4px 18px 6px'}}>{ffIds.map((p,i)=><div key={p.id} style={{width:192,flexShrink:0}}><PCard p={p} onClick={onProduct} delay={i*50}/></div>)}</div></Sec>}
+      {bgIds.length>0&&<Sec title="🎯 BGMI IDs" accent="#00bfff" onMore={()=>onPage('bgmi')}><div className="hs" style={{display:'flex',gap:12,overflowX:'auto',padding:'4px 18px 6px'}}>{bgIds.map((p,i)=><div key={p.id} style={{width:192,flexShrink:0}}><PCard p={p} onClick={onProduct} delay={i*50}/></div>)}</div></Sec>}
+      {(ffFiles.length>0||bgFiles.length>0)&&<Sec title="📁 Config Files" accent="#f97316" onMore={()=>onPage('fffiles')} padded><div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12}}>{[...ffFiles,...bgFiles].slice(0,4).map((p,i)=><PCard key={p.id} p={p} onClick={onProduct} delay={i*50}/>)}</div></Sec>}
+      {trending.length>0&&<Sec title="🔥 Trending" accent="#f97316" onMore={()=>onPage('browse')} padded><div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12}}>{trending.slice(0,4).map((p,i)=><PCard key={p.id} p={p} onClick={onProduct} delay={i*50}/>)}</div></Sec>}
+      <div style={{margin:'22px 18px 0',background:'linear-gradient(135deg,#1e1b4b,#1a2a3a)',borderRadius:18,padding:'18px 16px',border:'1px solid #ffffff08',marginBottom:8}}>
+        <div style={{fontSize:14,fontWeight:900,color:'#fff',marginBottom:12}}>🛡️ Why GameVault?</div>
+        <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10}}>
+          {[['🔒','Escrow Protected','Funds held until delivery'],['✅','Admin Verified','All listings reviewed'],['🎥','Video Proof','Telegram proof required'],['⚡','Fast Delivery','30 min avg transfer']].map(([ic,t,d])=>(
+            <div key={t} style={{background:'#ffffff06',borderRadius:12,padding:'12px 10px'}}>
+              <div style={{fontSize:20,marginBottom:5}}>{ic}</div>
+              <div style={{fontSize:12,fontWeight:800,color:'#e2e8f0',marginBottom:2}}>{t}</div>
+              <div style={{fontSize:10,color:'#4b5563',lineHeight:1.5}}>{d}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function BrowsePage({products,filter,onProduct}){
+  const [q,setQ]=useState('');const [gf,setGf]=useState('all');const [tf,setTf]=useState('all');
+  const FN={ff:p=>p.game==='freefire'&&p.type==='id',bgmi:p=>p.game==='bgmi'&&p.type==='id',fffiles:p=>p.game==='freefire'&&p.type==='file',bgmifiles:p=>p.game==='bgmi'&&p.type==='file',browse:()=>true};
+  const T={ff:'🔥 FF MAX IDs',bgmi:'🎯 BGMI IDs',fffiles:'📁 FF Files',bgmifiles:'📂 BGMI Files',browse:'🎮 All Listings'};
+  const list=products.filter(p=>p.status==='active').filter(FN[filter]||FN.browse).filter(p=>gf==='all'||p.game===gf).filter(p=>tf==='all'||p.type===tf).filter(p=>!q||p.title.toLowerCase().includes(q.toLowerCase()));
+  return(
+    <div>
+      <div style={{padding:'18px 18px 12px'}}><div style={{fontSize:20,fontWeight:900,color:'#fff',fontFamily:"'Teko',sans-serif",letterSpacing:1.5,marginBottom:2}}>{T[filter]||'Browse'}</div><div style={{fontSize:11,color:'#4b5563'}}>{list.length} listings</div></div>
+      <div style={{padding:'0 18px 14px',display:'flex',flexDirection:'column',gap:8}}>
+        <input value={q} onChange={e=>setQ(e.target.value)} placeholder="🔍 Search listings..." style={FS.inp}/>
+        <div style={{display:'flex',gap:8}}>
+          <select value={gf} onChange={e=>setGf(e.target.value)} style={{...FS.sel,flex:1}}><option value="all">All Games</option><option value="freefire">FF MAX</option><option value="bgmi">BGMI</option></select>
+          <select value={tf} onChange={e=>setTf(e.target.value)} style={{...FS.sel,flex:1}}><option value="all">All Types</option><option value="id">Account IDs</option><option value="file">Config Files</option></select>
+        </div>
+      </div>
+      {list.length===0?<div style={{textAlign:'center',padding:'60px 20px'}}><div style={{fontSize:44,marginBottom:10}}>🎮</div><div style={{fontSize:15,fontWeight:800,color:'#4b5563'}}>No listings found</div></div>
+        :<div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12,padding:'0 18px'}}>{list.map((p,i)=><PCard key={p.id} p={p} onClick={onProduct} delay={i*40}/>)}</div>}
+      <div style={{height:12}}/>
+    </div>
+  );
+}
+
+function SellPage({settings}){
+  return(
+    <div style={{padding:'18px 18px 20px'}}>
+      <div style={{fontSize:20,fontWeight:900,color:'#fff',fontFamily:"'Teko',sans-serif",letterSpacing:1.5,marginBottom:4}}>📤 Sell Your ID / File</div>
+      <div style={{fontSize:12,color:'#6b7280',marginBottom:20}}>Contact us to list your account</div>
+      <div style={{background:'linear-gradient(135deg,#2d1b69,#1e3a5f)',borderRadius:20,padding:'24px 20px',textAlign:'center',marginBottom:16,border:'1px solid #7c3aed33'}}>
+        <div style={{fontSize:48,marginBottom:12}}>📱</div>
+        <div style={{fontSize:18,fontWeight:900,color:'#fff',marginBottom:8}}>Contact Us to Sell</div>
+        <div style={{fontSize:13,color:'#c4b5fd',marginBottom:20,lineHeight:1.7}}>Send us your account details on Telegram or WhatsApp. We'll verify and list it within 24 hours.</div>
+        <div style={{display:'flex',gap:10,justifyContent:'center',flexWrap:'wrap'}}>
+          {settings?.telegram_support&&<a href={settings.telegram_support} target="_blank" rel="noreferrer"><PBtn style={{padding:'10px 24px'}}>💬 Telegram</PBtn></a>}
+          {settings?.whatsapp&&<a href={`https://wa.me/${settings.whatsapp}`} target="_blank" rel="noreferrer"><PBtn col="green" style={{padding:'10px 24px'}}>📱 WhatsApp</PBtn></a>}
+        </div>
+      </div>
+      <div style={{background:'#0c0c1e',border:'1px solid #1e1e38',borderRadius:16,padding:'16px'}}>
+        <div style={{fontSize:13,fontWeight:800,color:'#fff',marginBottom:12}}>What to send:</div>
+        {['Account screenshots (level, rank, skins)','Video proof of account login','UID / Player ID','Your price expectation','Mobile number for payment'].map((item,i)=>(
+          <div key={i} style={{display:'flex',gap:10,marginBottom:10,alignItems:'flex-start'}}>
+            <div style={{width:22,height:22,borderRadius:'50%',background:'linear-gradient(135deg,#7c3aed,#a855f7)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:11,fontWeight:900,color:'#fff',flexShrink:0}}>{i+1}</div>
+            <div style={{fontSize:12,color:'#9ca3af',paddingTop:2}}>{item}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function BottomNav({active,onChange}){
+  const TABS=[
+    {id:'home',label:'Home',icon:a=><svg width="22" height="22" fill="none" viewBox="0 0 24 24"><path d="M3 12L12 3l9 9" stroke={a?'#a855f7':'#4b5563'} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/><path d="M5 10v9a1 1 0 001 1h4v-4h4v4h4a1 1 0 001-1v-9" stroke={a?'#a855f7':'#4b5563'} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg>},
+    {id:'browse',label:'Browse',icon:a=><svg width="22" height="22" fill="none" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2" stroke={a?'#a855f7':'#4b5563'} strokeWidth="2.2"/><rect x="14" y="3" width="7" height="7" rx="2" stroke={a?'#a855f7':'#4b5563'} strokeWidth="2.2"/><rect x="3" y="14" width="7" height="7" rx="2" stroke={a?'#a855f7':'#4b5563'} strokeWidth="2.2"/><rect x="14" y="14" width="7" height="7" rx="2" stroke={a?'#a855f7':'#4b5563'} strokeWidth="2.2"/></svg>},
+    {id:'sell',label:'Sell',special:true,icon:()=><svg width="22" height="22" fill="none" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="#fff" strokeWidth="2.2"/><path d="M12 7v10M7 12h10" stroke="#fff" strokeWidth="2.2" strokeLinecap="round"/></svg>},
+    {id:'orders',label:'Orders',icon:a=><svg width="22" height="22" fill="none" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2" stroke={a?'#a855f7':'#4b5563'} strokeWidth="2.2" strokeLinecap="round"/><rect x="9" y="3" width="6" height="4" rx="1" stroke={a?'#a855f7':'#4b5563'} strokeWidth="2.2"/><path d="M9 12h6M9 16h4" stroke={a?'#a855f7':'#4b5563'} strokeWidth="2.2" strokeLinecap="round"/></svg>},
+    {id:'support',label:'Support',icon:a=><svg width="22" height="22" fill="none" viewBox="0 0 24 24"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" stroke={a?'#a855f7':'#4b5563'} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg>},
+  ];
+  const browseG=['ff','bgmi','fffiles','bgmifiles','browse'];
+  return(
+    <div style={{position:'fixed',bottom:0,left:'50%',transform:'translateX(-50%)',width:'100%',maxWidth:540,background:'#09091acc',backdropFilter:'blur(24px) saturate(180%)',borderTop:'1px solid #ffffff0e',display:'flex',alignItems:'center',padding:'6px 8px 14px',zIndex:200}}>
+      {TABS.map(t=>{
+        const isA=t.id==='sell'?false:t.id==='browse'?browseG.includes(active):active===t.id;
+        return(
+          <div key={t.id} onClick={()=>onChange(t.id)} style={{flex:1,display:'flex',flexDirection:'column',alignItems:'center',gap:2,cursor:'pointer',position:'relative',padding:'4px 0'}}>
+            {t.special?<div style={{width:50,height:50,borderRadius:'50%',background:'linear-gradient(135deg,#7c3aed,#a855f7)',display:'flex',alignItems:'center',justifyContent:'center',marginTop:-26,boxShadow:'0 4px 22px #7c3aed77',border:'3px solid #09091a',animation:'glow 2.5s infinite'}}>{t.icon()}</div>
+              :<div style={{width:40,height:36,borderRadius:10,display:'flex',alignItems:'center',justifyContent:'center',background:isA?'#a855f715':'transparent',transition:'background .2s'}}>{t.icon(isA)}</div>}
+            <span style={{fontSize:10,fontWeight:800,color:isA||t.special?'#a855f7':'#4b5563',letterSpacing:.2}}>{t.label}</span>
+            {isA&&!t.special&&<div style={{position:'absolute',bottom:0,width:16,height:2.5,borderRadius:2,background:'#a855f7'}}/>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function SupportPage({settings}){
+  return(
+    <div style={{padding:'18px 18px 20px'}}>
+      <div style={{fontSize:20,fontWeight:900,color:'#fff',fontFamily:"'Teko',sans-serif",letterSpacing:1.5,marginBottom:20}}>💬 Support</div>
+      {[settings?.telegram_support&&{icon:'📱',title:'Telegram Support',sub:'Fastest response',href:settings.telegram_support,col:'#3b82f6',btn:'Open Telegram'},settings?.whatsapp&&{icon:'💬',title:'WhatsApp',sub:'Chat with us',href:`https://wa.me/${settings.whatsapp}`,col:'#10b981',btn:'Open WhatsApp'}].filter(Boolean).map((item,i)=>(
+        <a key={i} href={item.href} target="_blank" rel="noreferrer" style={{textDecoration:'none'}}>
+          <div style={{display:'flex',alignItems:'center',gap:14,background:'#0f0f22',border:'1px solid #1e1e38',borderRadius:14,padding:'14px 16px',marginBottom:10,cursor:'pointer'}}>
+            <div style={{width:44,height:44,borderRadius:12,background:item.col+'22',border:`1px solid ${item.col}33`,display:'flex',alignItems:'center',justifyContent:'center',fontSize:22}}>{item.icon}</div>
+            <div style={{flex:1}}><div style={{fontSize:14,fontWeight:800,color:'#e2e8f0'}}>{item.title}</div><div style={{fontSize:11,color:'#4b5563'}}>{item.sub}</div></div>
+            <span style={{background:item.col+'22',color:item.col,fontSize:11,fontWeight:800,padding:'5px 12px',borderRadius:8,border:`1px solid ${item.col}33`}}>{item.btn}</span>
+          </div>
+        </a>
+      ))}
+      <div style={{background:'#0c0c1e',border:'1px solid #1e1e38',borderRadius:14,padding:'16px',marginTop:8}}>
+        <div style={{fontSize:13,fontWeight:800,color:'#fff',marginBottom:12}}>❓ Common Questions</div>
+        {[['How does escrow work?','We hold your payment until the seller delivers the account. You confirm receipt before funds are released.'],['How long does delivery take?','Usually within 30 minutes after payment verification.'],['What if there\'s an issue?','Contact our support immediately. We protect all buyers.']].map(([q,a])=>(
+          <div key={q} style={{marginBottom:12,paddingBottom:12,borderBottom:'1px solid #1e1e38'}}>
+            <div style={{fontSize:12,fontWeight:800,color:'#e2e8f0',marginBottom:4}}>{q}</div>
+            <div style={{fontSize:11,color:'#6b7280',lineHeight:1.6}}>{a}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── ROOT APP ─────────────────────────────────────────────────────────────────
+function App(){
+  const [products,setProducts]=useState([]);
+  const [settings,setSettings]=useState({site_name:'GameVault Pro',ticker:'🔥 Loading...'});
+  const [page,setPage]=useState('home');
+  const [selected,setSelected]=useState(null);
+  const [loading,setLoading]=useState(true);
+  const [tickIdx,setTickIdx]=useState(0);
+
+  useEffect(()=>{
+    (async()=>{
+      try{
+        const [pr,se]=await Promise.all([api.get('/api/products?status=active'),api.get('/api/settings')]);
+        if(pr.success)setProducts(pr.products);
+        if(se.success)setSettings(se.settings);
+      }catch(e){console.error(e);}
+      setLoading(false);
+    })();
+  },[]);
+
+  useEffect(()=>{const t=setInterval(()=>setTickIdx(i=>(i+1)%Math.max(1,products.length)),4000);return()=>clearInterval(t);},[products.length]);
+
+  const browseG=['ff','bgmi','fffiles','bgmifiles','browse'];
+  const navActive=browseG.includes(page)?'browse':page;
+  const ticker=products.length>0?`🔥 ${products[tickIdx%products.length]?.title} · ₹${Number(products[tickIdx%products.length]?.price||0).toLocaleString()}  ·  ${settings?.ticker||''}`:settings?.ticker||'🔥 GameVault Pro';
+
+  if(loading)return(
+    <div style={{minHeight:'100vh',background:'#07070f',display:'flex',alignItems:'center',justifyContent:'center',flexDirection:'column',gap:16}}>
+      <div style={{width:48,height:48,border:'3px solid #1e1e38',borderTop:'3px solid #a855f7',borderRadius:'50%',animation:'spin .8s linear infinite'}}/>
+      <div style={{fontSize:14,color:'#6b7280',fontWeight:700}}>Loading GameVault...</div>
+    </div>
+  );
+
+  return(
+    <div style={{background:'#07070f',minHeight:'100vh',maxWidth:540,margin:'0 auto',position:'relative',color:'#e2e8f0',fontFamily:"'Nunito',sans-serif"}}>
+      <div style={{background:'linear-gradient(90deg,#4c1d95,#5b21b6,#1d4ed8)',padding:'5px 0',fontSize:10,fontWeight:800,color:'#c4b5fd',letterSpacing:.7,overflow:'hidden',textAlign:'center',whiteSpace:'nowrap'}}>{ticker}&nbsp;&nbsp;&nbsp;&nbsp;{ticker}</div>
+      <div style={{background:'#09091a',borderBottom:'1px solid #1e1e38',padding:'0 16px',height:54,display:'flex',alignItems:'center',justifyContent:'space-between',flexShrink:0}}>
+        <div style={{fontSize:21,fontWeight:900,fontFamily:"'Teko',sans-serif",letterSpacing:2,cursor:'pointer'}} onClick={()=>setPage('home')}>
+          <span style={{color:'#a855f7'}}>GAME</span><span style={{color:'#fff'}}>VAULT</span><span style={{fontSize:10,color:'#f97316',marginLeft:4,letterSpacing:1}}>PRO</span>
+        </div>
+        <button onClick={()=>setPage('browse')} style={{background:'#ffffff0a',border:'1px solid #1e1e38',borderRadius:9,width:34,height:34,display:'flex',alignItems:'center',justifyContent:'center',color:'#6b7280'}}>
+          <svg width="16" height="16" fill="none" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2"/><path d="M21 21l-4-4" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg>
+        </button>
+      </div>
+      <div style={{paddingBottom:78}}>
+        {page==='home'&&<HomePage products={products} settings={settings} onProduct={setSelected} onPage={setPage}/>}
+        {browseG.includes(page)&&<BrowsePage products={products} filter={page} onProduct={setSelected}/>}
+        {page==='sell'&&<SellPage settings={settings}/>}
+        {page==='orders'&&<OrdersPage/>}
+        {page==='support'&&<SupportPage settings={settings}/>}
+      </div>
+      <BottomNav active={navActive} onChange={id=>setPage(id==='browse'?'browse':id)}/>
+      {selected&&<DetailSheet p={selected} settings={settings} onClose={()=>setSelected(null)}/>}
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
